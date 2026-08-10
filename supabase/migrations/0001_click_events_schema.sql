@@ -5,6 +5,10 @@ create table if not exists public.click_events (
   source text not null check (source in ('topicus', 'healthconnected')),
   session_id text not null,
   gp_name text,
+  -- Phone-derived identifier used to later match a session to its call recording.
+  -- Nullable and may arrive after the first events of a session (captured
+  -- asynchronously from the EPD's phone field), so it is not the merge key.
+  call_id text,
   category text not null check (category in ('abcd', 'triagecriteria', 'ingangsklachten', 'urgency')),
   field_key text not null,
   value text not null,
@@ -19,6 +23,7 @@ create table if not exists public.clickmaps (
   source text not null,
   session_id text not null,
   gp_name text,
+  call_id text,
   clickmap jsonb not null default '{}'::jsonb,
   updated_at timestamptz not null default now(),
   primary key (source, session_id)
