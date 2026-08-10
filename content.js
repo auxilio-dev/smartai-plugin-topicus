@@ -20,6 +20,15 @@ function normalizeKey(label) {
 	);
 }
 
+function isTrustedOrigin(origin) {
+	try {
+		const { protocol, hostname } = new URL(origin);
+		return protocol === "https:" && /(^|\.)topicus-hap\.nl$/.test(hostname);
+	} catch {
+		return false;
+	}
+}
+
 // --- 3. SUPABASE INGEST (TOP FRAME ONLY) ---
 
 async function postClickEvent(category, label, value) {
@@ -163,18 +172,78 @@ document.addEventListener("change", (event) => {
 	);
 }, { capture: true });
 
-// --- 7. TOP FRAME INITIALIZATION ---
+// --- 7. URGENCY LISTENER (AUTO-SET + MANUAL OVERRIDE) ---
+
+let lastUrgentieValue = null;
+
+function getUrgentieValue(link) {
+	const text = link?.querySelector(".number")?.textContent.trim();
+	return text || null;
+}
+
+function reportUrgentie(value, manual) {
+	if (value == null) return;
+	window.top.postMessage(
+		{ type: "TRACK_URGENCY", payload: { value, manual } },
+		"*"
+	);
+}
+
+function checkUrgentieSelection() {
+	const selected = document.querySelector(".urgentie-panel .urgentie.selected");
+	const value = getUrgentieValue(selected);
+	if (value !== null && value !== lastUrgentieValue) {
+		lastUrgentieValue = value;
+		reportUrgentie(value, false);
+	}
+}
+
+if (document.body) {
+	checkUrgentieSelection();
+
+	const urgentieWatcher = new MutationObserver(() => checkUrgentieSelection());
+	urgentieWatcher.observe(document.body, {
+		childList: true,
+		subtree: true,
+		attributes: true,
+		attributeFilter: ["class"],
+	});
+
+	// A click on an enabled (non-disabled) urgency link is a manual override.
+	document.addEventListener(
+		"click",
+		(event) => {
+			const link = event.target.closest(".urgentie-panel a.urgentie");
+			if (!link || link.classList.contains("disabled")) return;
+			const value = getUrgentieValue(link);
+			// Pre-mark this value as "seen" so the DOM update the click triggers
+			// isn't also reported as an automatic change by the MutationObserver.
+			lastUrgentieValue = value;
+			reportUrgentie(value, true);
+		},
+		{ capture: true }
+	);
+}
+
+// --- 8. TOP FRAME INITIALIZATION ---
 
 if (IS_TOP) {
 	const urlParts = window.location.pathname.split("/").filter(Boolean);
 	TOPICUS_ID = urlParts.pop();
 
 	window.addEventListener("message", (event) => {
-		const data = event.data;
-		if (!data || data.type !== "TRACK_CLICK") return;
+		if (!isTrustedOrigin(event.origin)) return;
 
-		const { category, label, value } = data.payload;
-		postClickEvent(category, label, value);
+		const data = event.data;
+		if (!data) return;
+
+		if (data.type === "TRACK_CLICK") {
+			const { category, label, value } = data.payload;
+			postClickEvent(category, label, value);
+		} else if (data.type === "TRACK_URGENCY") {
+			const { value, manual } = data.payload;
+			postClickEvent("urgency", manual ? "altered_urgency_score" : "urgency_score", value);
+		}
 	});
 
 	(function createSidePanel() {
@@ -199,7 +268,8 @@ if (IS_TOP) {
 		document.body.appendChild(panel);
 
 		window.addEventListener("message", (e) => {
-			if (e.data.type === "TRACK_CLICK") {
+			if (!isTrustedOrigin(e.origin)) return;
+			if (e.data?.type === "TRACK_CLICK") {
 				const log = document.getElementById("log");
 				if (log) log.innerText = `Last: ${e.data.payload.label}`;
 			}

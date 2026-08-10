@@ -5,7 +5,7 @@ create table if not exists public.click_events (
   source text not null check (source in ('topicus', 'healthconnected')),
   session_id text not null,
   gp_name text,
-  category text not null check (category in ('abcd', 'triagecriteria', 'ingangsklachten')),
+  category text not null check (category in ('abcd', 'triagecriteria', 'ingangsklachten', 'urgency')),
   field_key text not null,
   value text not null,
   client_timestamp timestamptz not null,
