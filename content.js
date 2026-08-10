@@ -42,6 +42,9 @@ async function postClickEvent(category, label, value) {
 				client_timestamp: new Date().toISOString(),
 			}),
 		});
+		if (!resp.ok) {
+			console.error("Supabase click ingest failed:", resp.status, await resp.text());
+		}
 		return resp.ok;
 	} catch (err) {
 		console.error("Supabase click ingest error:", err);

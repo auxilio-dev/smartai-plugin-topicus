@@ -10,15 +10,27 @@ declare
   existing jsonb;
   category_map jsonb;
 begin
+  -- Materialize the row first so there is always something to lock, even for
+  -- the very first event of a brand-new (source, session_id). Without this,
+  -- concurrent first-events (e.g. HealthConnected's auto-scan burst) can each
+  -- compute their own "existing = null" base and race on the insert below,
+  -- with the loser silently discarding the winner's fields.
+  insert into public.clickmaps (source, session_id, gp_name)
+  values (new.source, new.session_id, new.gp_name)
+  on conflict (source, session_id) do nothing;
+
   select clickmap into existing
   from public.clickmaps
   where source = new.source and session_id = new.session_id
   for update;
 
-  if existing is null then
-    existing := jsonb_build_object(
-      'meta', jsonb_build_object('started_at', new.client_timestamp)
-    );
+  -- Guard on key presence, not nullness of the whole row: clickmap defaults
+  -- to '{}'::jsonb, which is non-null but still lacks 'meta'. jsonb_set below
+  -- does not create missing intermediate parents, so checking `existing is
+  -- null` alone would silently no-op and leave meta.updated_at unset forever.
+  if not (existing ? 'meta') then
+    existing := coalesce(existing, '{}'::jsonb)
+      || jsonb_build_object('meta', jsonb_build_object('started_at', new.client_timestamp));
   end if;
 
   category_map := coalesce(existing -> new.category, '{}'::jsonb);
