@@ -13,7 +13,7 @@
         "scripting"
     ],
     "host_permissions": [
-        "https://YOUR-PROJECT-REF.supabase.co/*"
+        "https://kkzsoxnnaccidfylhcgs.supabase.co/*"
     ],
     "action": {
         "default_popup": "index.html",

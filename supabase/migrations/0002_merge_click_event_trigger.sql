@@ -15,8 +15,8 @@ begin
   -- concurrent first-events (e.g. HealthConnected's auto-scan burst) can each
   -- compute their own "existing = null" base and race on the insert below,
   -- with the loser silently discarding the winner's fields.
-  insert into public.clickmaps (source, session_id, gp_name, call_id)
-  values (new.source, new.session_id, new.gp_name, new.call_id)
+  insert into public.clickmaps (source, session_id, gp_name, call_id, triagist_name, triagist_practice)
+  values (new.source, new.session_id, new.gp_name, new.call_id, new.triagist_name, new.triagist_practice)
   on conflict (source, session_id) do nothing;
 
   select clickmap into existing
@@ -47,12 +47,14 @@ begin
   existing := jsonb_set(existing, array[new.category], category_map, true);
   existing := jsonb_set(existing, array['meta', 'updated_at'], to_jsonb(new.client_timestamp), true);
 
-  insert into public.clickmaps (source, session_id, gp_name, call_id, clickmap, updated_at)
-  values (new.source, new.session_id, new.gp_name, new.call_id, existing, new.client_timestamp)
+  insert into public.clickmaps (source, session_id, gp_name, call_id, triagist_name, triagist_practice, clickmap, updated_at)
+  values (new.source, new.session_id, new.gp_name, new.call_id, new.triagist_name, new.triagist_practice, existing, new.client_timestamp)
   on conflict (source, session_id) do update
     set clickmap = excluded.clickmap,
         gp_name = coalesce(excluded.gp_name, public.clickmaps.gp_name),
         call_id = coalesce(excluded.call_id, public.clickmaps.call_id),
+        triagist_name = coalesce(excluded.triagist_name, public.clickmaps.triagist_name),
+        triagist_practice = coalesce(excluded.triagist_practice, public.clickmaps.triagist_practice),
         updated_at = excluded.updated_at;
 
   return new;

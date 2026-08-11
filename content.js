@@ -20,6 +20,16 @@ function normalizeKey(label) {
 	);
 }
 
+function getTriagistInfo() {
+	const text = document.getElementById("lockInfo")?.textContent || "";
+	const m = text.match(/door\s+(.+?)\s*\(([^)]+)\)\s*(.*)$/i);
+	if (!m) return { name: null, practice: null };
+	return {
+		name: `${m[1]} ${m[3]}`.replace(/\s+/g, " ").trim() || null,
+		practice: m[2].trim() || null,
+	};
+}
+
 function isTrustedOrigin(origin) {
 	try {
 		const { protocol, hostname } = new URL(origin);
@@ -33,6 +43,7 @@ function isTrustedOrigin(origin) {
 
 async function postClickEvent(category, label, value) {
 	try {
+		const { name: triagistName, practice: triagistPractice } = getTriagistInfo();
 		const resp = await fetch(`${SUPABASE_URL}/rest/v1/click_events`, {
 			method: "POST",
 			headers: {
@@ -45,6 +56,8 @@ async function postClickEvent(category, label, value) {
 				source: "topicus",
 				session_id: TOPICUS_ID,
 				gp_name: window.location.hostname.split(".")[0],
+				triagist_name: triagistName,
+				triagist_practice: triagistPractice,
 				category,
 				field_key: normalizeKey(label),
 				value,
