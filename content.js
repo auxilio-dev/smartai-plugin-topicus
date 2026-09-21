@@ -21,13 +21,17 @@ function normalizeKey(label) {
 }
 
 function getTriagistInfo() {
-	const text = document.getElementById("lockInfo")?.textContent || "";
-	const m = text.match(/door\s+(.+?)\s*\(([^)]+)\)\s*(.*)$/i);
-	if (!m) return { name: null, practice: null };
-	return {
-		name: `${m[1]} ${m[3]}`.replace(/\s+/g, " ").trim() || null,
-		practice: m[2].trim() || null,
-	};
+	const text = (document.getElementById("lockInfo")?.textContent || "").replace(/\s+/g, " ");
+	const m = text.match(/door\s+(.*?)\s*\(([^)]+)\)\s*(.*)$/i);
+	if (m) {
+		return {
+			name: `${m[1]} ${m[3]}`.replace(/\s+/g, " ").trim() || null,
+			practice: m[2].trim() || null,
+		};
+	}
+	// No "(practice)" shown (some Topicus accounts): everything after "door" is the name.
+	const nameOnly = text.match(/door\s+(.+)$/i);
+	return { name: nameOnly?.[1].trim() || null, practice: null };
 }
 
 function isTrustedOrigin(origin) {
